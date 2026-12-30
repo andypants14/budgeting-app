@@ -26,8 +26,10 @@ jobs:
       - name: Test on a simulated iPhone
         run: |
           set -o pipefail
+          phone=$(xcrun simctl list devices available --json |
+            jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
           xcodebuild test -project Budget.xcodeproj -scheme Budget \
-            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -destination "id=$phone" \
             -derivedDataPath build/sim -resultBundlePath build/tests.xcresult | tail -n 150
       - name: Show crash reports
         if: failure()
