@@ -58,10 +58,25 @@ final class BudgetUITests: XCTestCase {
         XCTAssertTrue(app.webViews.staticTexts["updated and offline"].waitForExistence(timeout: 30))
     }
 
+    /// Downloads the screens that are really published, as an older install would.
     @MainActor
-    private func launch(screens: String? = nil) -> XCUIApplication {
+    func testPublishedUpdateIsDownloaded() {
+        let app = launch(arguments: ["-outdated"])
+        tap("Set limit", in: app)
+        type("2000", in: app)
+        let notice = "An update is ready. Tap to use it."
+        tap(notice, in: app)
+        XCTAssertTrue(app.webViews.buttons[notice].waitForNonExistence(timeout: 20))
+        expect("$2,000.00", in: app)
+        tap("Options", in: app)
+        tap("Check for updates", in: app)
+        expect("You have the newest version.", in: app)
+    }
+
+    @MainActor
+    private func launch(screens: String? = nil, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-reset"]
+        app.launchArguments = ["-reset"] + arguments
         if let screens {
             app.launchEnvironment["TEST_SCREENS"] = screens.addingPercentEncoding(withAllowedCharacters: .alphanumerics)
         }

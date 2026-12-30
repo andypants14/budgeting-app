@@ -26,7 +26,10 @@ final class ScreenHost: NSObject {
         }
         #endif
         let url = Bundle.main.url(forResource: "screens", withExtension: "json")!
-        let bundled = try! JSONDecoder().decode(ScreenPackage.self, from: Data(contentsOf: url))
+        var bundled = try! JSONDecoder().decode(ScreenPackage.self, from: Data(contentsOf: url))
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-outdated") { bundled.version = 1 }
+        #endif
         library = ScreenLibrary(folder: .applicationSupportDirectory.appending(path: "screens"), bundled: bundled)
 
         let configuration = WKWebViewConfiguration()
