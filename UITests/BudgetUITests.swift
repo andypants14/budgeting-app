@@ -92,8 +92,16 @@ final class BudgetUITests: XCTestCase {
             let own = item.label.isEmpty && item.children.count > 0 ? [] : ["\(item.elementType.rawValue) '\(item.label)' \(item.frame)"]
             return own + item.children.flatMap(walk)
         }
-        guard let snapshot = try? app.snapshot() else { return "unknown" }
-        return walk(snapshot).joined(separator: "; ")
+        do {
+            return walk(try app.snapshot()).joined(separator: "; ")
+        } catch {
+            let image = XCUIScreen.main.screenshot().image
+            let size = CGSize(width: 200, height: 200 * image.size.height / image.size.width)
+            let small = UIGraphicsImageRenderer(size: size).jpegData(withCompressionQuality: 0.4) { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            return "state \(app.state.rawValue), \(error), JPEG \(small.base64EncodedString())"
+        }
     }
 
     @MainActor
