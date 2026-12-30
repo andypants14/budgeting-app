@@ -44,6 +44,8 @@ final class ScreenHost: NSObject {
             try? library.add(ScreenPackage(version: .max, needs: 1, html: html))
         }
         #endif
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         Task { await start() }
     }
 
@@ -54,6 +56,7 @@ final class ScreenHost: NSObject {
             .compileContentRuleList(forIdentifier: "offline", encodedContentRuleList: rules) else { return }
         webView.configuration.userContentController.add(list)
         show(library.best())
+        becameActive() // The notification may have come before this object existed.
     }
 
     private func show(_ package: ScreenPackage) {
@@ -85,9 +88,9 @@ final class ScreenHost: NSObject {
         show(library.best())
     }
 
-    func becameActive() async {
+    @objc private func becameActive() {
         guard Date.now.timeIntervalSince(lastCheck) > 60 else { return }
-        _ = await checkForUpdate()
+        Task { _ = await checkForUpdate() }
     }
 
     private func checkForUpdate() async -> String {

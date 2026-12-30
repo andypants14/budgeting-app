@@ -2,23 +2,18 @@ import SwiftUI
 
 @main
 struct BudgetApp: App {
-    @State private var host = ScreenHost()
-    @Environment(\.scenePhase) private var scenePhase
-
     var body: some Scene {
         WindowGroup {
-            WebScreens(host: host)
+            WebScreens()
                 .ignoresSafeArea()
                 .background(Color(.systemGroupedBackground))
-                .onChange(of: scenePhase, initial: true) { _, phase in
-                    if phase == .active { Task { await host.becameActive() } }
-                }
         }
     }
 }
 
 private struct WebScreens: UIViewRepresentable {
-    let host: ScreenHost
-    func makeUIView(context: Context) -> UIView { host.webView }
+    /// Made here, not in BudgetApp: a web view created before the app has finished launching crashes on the first tap.
+    func makeCoordinator() -> ScreenHost { ScreenHost() }
+    func makeUIView(context: Context) -> UIView { context.coordinator.webView }
     func updateUIView(_ view: UIView, context: Context) {}
 }
