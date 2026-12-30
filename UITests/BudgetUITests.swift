@@ -8,10 +8,10 @@ final class BudgetUITests: XCTestCase {
         let app = launch()
         tap("Set limit", in: app)
         type("2000", in: app)
-        XCTAssertTrue(shows("$2,000.00", in: app))
+        expect("$2,000.00", in: app)
         tap("Add purchase", in: app)
         type("45.50", in: app)
-        XCTAssertTrue(shows("$1,954.50", in: app))
+        expect("$1,954.50", in: app)
         shoot(app, "1-home")
 
         tap("Options", in: app)
@@ -23,13 +23,13 @@ final class BudgetUITests: XCTestCase {
         app.terminate()
         app.launchArguments = []
         app.launch()
-        XCTAssertTrue(shows("$1,954.50", in: app))
+        expect("$1,954.50", in: app)
 
         tap("Options", in: app)
         shoot(app, "2-options")
         tap("Start a new month", in: app)
         tap("Start new month", in: app)
-        XCTAssertTrue(shows("$2,000.00", in: app))
+        expect("$2,000.00", in: app)
     }
 
     /// A broken update must not lock the user out.
@@ -105,8 +105,8 @@ final class BudgetUITests: XCTestCase {
     }
 
     @MainActor
-    private func shows(_ amount: String, in app: XCUIApplication) -> Bool {
-        app.webViews.staticTexts[amount].waitForExistence(timeout: 20)
+    private func expect(_ amount: String, in app: XCUIApplication) {
+        XCTAssertTrue(app.webViews.staticTexts[amount].waitForExistence(timeout: 20), "no \(amount). On screen: \(describe(app))")
     }
 
     @MainActor
