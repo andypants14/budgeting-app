@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Budget</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f2f2f7; --card: #fff; --text: #000; --dim: #6b6b70; --line: #e0e0e5; --accent: #0e8a5f; --bad: #c9271c; --on: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #000; --card: #1c1c1e; --text: #fff; --dim: #a0a0a6; --line: #38383a; --accent: #3ecf95; --bad: #ff6b61; --on: #00301f; }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text); font: 17px/1.35 -apple-system, system-ui, sans-serif;
+  padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px);
+}
+h1 { font-size: 32px; margin: 0; }
+h2 { font-size: 15px; color: var(--dim); margin: 28px 16px 8px; }
+p { margin: 0; }
+button, input, textarea { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; }
+button:active { opacity: .6; }
+button:disabled { opacity: .4; }
+.dim { color: var(--dim); }
+.small { font-size: 15px; }
+.bar { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-bottom: 12px; }
+.round { width: 44px; height: 44px; border-radius: 50%; background: var(--card); font-size: 22px; line-height: 1; }
+.card { background: var(--card); border-radius: 20px; overflow: hidden; }
+.pad { padding: 18px; }
+.left { font: 700 52px/1.1 ui-rounded, -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; margin: 4px 0 12px; overflow-wrap: anywhere; }
+.over { color: var(--bad); }
+.track { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-bottom: 10px; }
+.track div { height: 100%; border-radius: 3px; background: var(--accent); }
+.track .low { background: var(--bad); }
+.row { display: flex; width: 100%; min-height: 56px; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 18px; text-align: left; }
+.row + .row { border-top: 1px solid var(--line); }
+.row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.main { display: block; width: 100%; min-height: 52px; border-radius: 26px; background: var(--accent); color: var(--on); font-weight: 600; text-align: center; padding: 0 20px; }
+.foot { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(env(safe-area-inset-bottom) + 12px); background: var(--bg); }
+.notice { width: 100%; background: var(--accent); color: var(--on); border-radius: 16px; padding: 14px 18px; margin-bottom: 12px; text-align: left; font-weight: 600; }
+.problem { background: var(--bad); color: var(--bg); border-radius: 16px; padding: 14px 18px; margin-bottom: 12px; }
+.danger { color: var(--bad); }
+.link { color: var(--accent); min-height: 44px; }
+.field { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; }
+.field + .field { border-top: 1px solid var(--line); }
+.field input { flex: 1; min-width: 0; border: 0; background: none; outline: 0; }
+.field input[type=date] { flex: none; }
+.big { font-size: 34px; font-weight: 700; }
+textarea { display: block; width: 100%; min-height: 140px; border: 0; outline: 0; background: none; padding: 16px 18px; resize: vertical; }
+.gap { margin: 12px 16px 20px; }
+ol { margin: 0; padding: 14px 18px 14px 38px; } li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+"use strict";
+// ---------- Budget rules ----------
+
+const emptyBudget = () => ({ schema: 1, limit: null, start: null, purchases: [], past: [] });
+
+/** Whole cents from a typed amount, or null. */
+function parseCents(text) {
+  let clean = text.replace(/[\s$]/g, "");
+  if (/,\d{1,2}$/.test(clean) && !clean.includes(".")) clean = clean.replace(/,(\d{1,2})$/, ".$1");
+  clean = clean.replace(/,/g, "");
+  const match = /^(\d{0,9})(?:\.(\d{0,2}))?$/.exec(clean);
+  if (!match) return null;
+  const cents = Number(match[1] || 0) * 100 + Number((match[2] || "").padEnd(2, "0"));
+  return cents > 0 ? cents : null;
+}
+
+const money = (cents) =>
+  (cents < 0 ? "-$" : "$") + (Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const plain = (cents) => (cents / 100).toFixed(2);
+const spentOf = (budget) => budget.purchases.reduce((sum, item) => sum + item.cents, 0);
+
+/** What the lock screen widget shows. Changing these words does not need a new install. */
+function widgetFor(budget) {
+  if (budget.limit === null) return null;
+  const left = budget.limit - spentOf(budget);
+  const over = left < 0;
+  return {
+    title: over ? "Over budget by" : "Left to spend",
+    amount: money(Math.abs(left)),
+    // Rounded so the small widget never shows more than is really left.
+    short: (over ? "-$" : "$") + Math.abs(Math.floor(left / 100)).toLocaleString("en-US"),
+    inline: over ? `${money(-left)} over budget` : `${money(left)} left`,
+    fraction: Math.min(1, Math.max(0, left / budget.limit)),
+  };
+}
+
+/** Starts a new month with the full limit. The old one is kept so it can be undone. */
+function resetMonth(budget, now) {
+  const closed = { start: budget.start, end: now, limit: budget.limit, purchases: budget.purchases };
+  return { ...budget, start: now, purchases: [], past: [...budget.past, closed].slice(-24) };
+}
+
+function undoReset(budget) {
+  const last = budget.past.at(-1);
+  return { ...budget, start: last.start, purchases: [...last.purchases, ...budget.purchases], past: budget.past.slice(0, -1) };
+}
+
+// ---------- The phone ----------
+
+const native = (op, extra = {}) => window.webkit.messageHandlers.budget.postMessage({ op, ...extra });
+
+let budget = emptyBudget();
+let info = { version: 0, widgetWorks: true };
+let view = { name: "home" };
+let problem = "";
+let updateReady = false;
+let updateNote = "";
+
+async function commit(next) {
+  try {
+    const reply = await native("save", { data: JSON.stringify(next), widget: widgetFor(next) });
+    info.widgetWorks = reply.widgetWorks;
+    budget = next;
+    problem = "";
+    return true;
+  } catch {
+    problem = "That couldn't be saved. Check that your iPhone has free storage and try again.";
+    return false;
+  }
+}
+
+/** Called by the app when a newer version of these screens has been downloaded. */
+window.budgetUpdateReady = () => {
+  updateReady = true;
+  if (view.name === "home") render();
+};
+
+// ---------- Screens ----------
+
+/** Builds elements; text is always set as text, never as HTML. */
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key in node) node[key] = value; else node.setAttribute(key, value);
+  }
+  node.append(...children.flat().filter((child) => child != null && child !== false));
+  return node;
+}
+
+const today = () => {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
+};
+const showDay = (day) => {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(year, month - 1, date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+};
+const showTime = (stamp) => new Date(stamp).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+
+function go(name, extra = {}) {
+  view = { name, ...extra };
+  updateNote = "";
+  render();
+  window.scrollTo(0, 0);
+  document.querySelector("[data-focus]")?.focus();
+}
+
+function bar(title, back = "Back") {
+  return [
+    el("div", { className: "bar" }, el("button", { className: "link", onclick: () => go("home") }, back)),
+    el("h1", {}, title),
+    el("div", { className: "gap" }),
+  ];
+}
+
+const problemBox = () => problem && el("p", { className: "problem", role: "alert" }, problem);
+
+const screens = {
+  home() {
+    if (budget.limit === null) {
+      return [
+        problemBox(), el("div", { className: "bar" }, el("h1", {}, "Budget")),
+        el("div", { className: "card pad" },
+          el("p", {}, "Choose the most you want to spend each month. Purchases you add are taken off it.")),
+        el("div", { className: "foot" }, el("button", { className: "main", onclick: () => go("limit") }, "Set limit")),
+      ];
+    }
+    const spent = spentOf(budget);
+    const left = budget.limit - spent;
+    const fraction = widgetFor(budget).fraction;
+    const items = budget.purchases.map((item, order) => ({ item, order }))
+      .sort((a, b) => b.item.date.localeCompare(a.item.date) || b.order - a.order);
+    return [
+      updateReady && el("button", { className: "notice", onclick: () => native("applyUpdate") }, "An update is ready. Tap to use it."),
+      problemBox(),
+      el("div", { className: "bar" }, el("h1", {}, "Budget"),
+        el("button", { className: "round", ariaLabel: "Options", onclick: () => go("options") }, "⋯")),
+      el("div", { className: "card pad" },
+        el("p", { className: "dim" }, left < 0 ? "Over budget by" : "Left to spend"),
+        el("p", { className: left < 0 ? "left over" : "left", id: "left" }, money(Math.abs(left))),
+        el("div", { className: "track", ariaHidden: "true" },
+          el("div", { className: fraction < 0.15 ? "low" : "", style: `width:${fraction * 100}%` })),
+        el("p", { className: "dim small" }, `${money(spent)} spent of ${money(budget.limit)} since ${showTime(budget.start)}`)),
+      el("h2", {}, "Purchases"),
+      el("div", { className: "card" }, items.length === 0
+        ? el("p", { className: "pad dim" }, "Nothing yet.")
+        : items.map(({ item }) => el("button", { className: "row", onclick: () => go("purchase", { item }) },
+          el("span", {}, item.note || "Purchase", el("br"), el("span", { className: "dim small" }, showDay(item.date))),
+          el("span", { className: "amount" }, money(item.cents))))),
+      el("div", { className: "foot" }, el("button", { className: "main", onclick: () => go("purchase") }, "Add purchase")),
+    ];
+  },
+
+  limit() {
+    const field = amountField(budget.limit);
+    return [...bar("Monthly limit", "Cancel"), problemBox(),
+      el("div", { className: "card" }, field.node),
+      el("p", { className: "dim small gap" }, "The most you want to spend each month. You decide when a new month starts."),
+      field.save(async (cents) => {
+        const start = budget.start ?? new Date().toISOString();
+        (await commit({ ...budget, limit: cents, start })) ? go("home") : render();
+      })];
+  },
+
+  purchase() {
+    const old = view.item;
+    const field = amountField(old?.cents ?? null);
+    const note = el("input", { placeholder: "What was it? (optional)", ariaLabel: "Note", value: old?.note ?? "", maxLength: 80 });
+    const date = el("input", { type: "date", ariaLabel: "Date", value: old?.date ?? today(), max: today() });
+    return [...bar(old ? "Edit purchase" : "Add purchase", "Cancel"), problemBox(),
+      el("div", { className: "card" }, field.node,
+        el("div", { className: "field" }, note),
+        el("div", { className: "field" }, el("span", {}, "Date"), date)),
+      el("div", { className: "gap" }),
+      field.save(async (cents) => {
+        const item = { id: old?.id ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`, cents, note: note.value.trim(), date: date.value || today() };
+        const purchases = old ? budget.purchases.map((entry) => (entry.id === old.id ? item : entry)) : [...budget.purchases, item];
+        (await commit({ ...budget, purchases })) ? go("home") : render();
+      }),
+      old && el("button", { className: "row danger", onclick: async () => {
+        const purchases = budget.purchases.filter((entry) => entry.id !== old.id);
+        (await commit({ ...budget, purchases })) ? go("home") : render();
+      } }, "Delete purchase")];
+  },
+
+  options() {
+    const last = budget.past.at(-1);
+    return [...bar("Options"), problemBox(),
+      el("div", { className: "card" },
+        el("button", { className: "row", onclick: () => go("reset") }, "Start a new month"),
+        last && el("button", { className: "row", onclick: async () => {
+          if (await commit(undoReset(budget))) go("home"); else render();
+        } }, "Undo last reset"),
+        el("button", { className: "row", onclick: () => go("limit") }, "Change monthly limit"),
+        el("button", { className: "row", onclick: () => go("widget") }, "Lock screen widget")),
+      el("h2", {}, "App"),
+      el("div", { className: "card" },
+        el("button", { className: "row", onclick: () => go("ask") }, "Ask Claude for a change"),
+        el("button", { className: "row", onclick: async () => {
+          updateNote = "Checking…"; render();
+          let status = "failed";
+          try { status = (await native("checkForUpdate")).status; } catch {}
+          updateNote = {
+            current: "You have the newest version.",
+            ready: "An update is ready. Go back and tap it.",
+            needsInstall: "The newest version changes the app itself, so it has to be installed again.",
+          }[status] ?? "Couldn't check. Try again when you're online.";
+          if (view.name === "options") render();
+        } }, "Check for updates")),
+      el("p", { className: "dim small gap", role: "status" }, updateNote || (info.version ? `This version is from ${showTime(info.version * 1000)}.` : ""))];
+  },
+
+  reset() {
+    return [...bar("Start a new month?", "Cancel"), problemBox(),
+      el("div", { className: "card pad" },
+        el("p", {}, `You'll have the full ${money(budget.limit)} again and an empty purchase list. You can undo this from Options.`)),
+      el("div", { className: "gap" }),
+      el("button", { className: "main", onclick: async () => {
+        (await commit(resetMonth(budget, new Date().toISOString()))) ? go("home") : render();
+      } }, "Start new month")];
+  },
+
+  widget() {
+    return [...bar("Lock screen widget"),
+      !info.widgetWorks && el("p", { className: "problem" }, "The widget can't see your budget. The app needs to be installed again, keeping its app extension."),
+      el("ol", { className: "card" },
+        el("li", {}, "Touch and hold your lock screen."),
+        el("li", {}, "Tap Customize, then Lock Screen."),
+        el("li", {}, "Tap the widget area below the clock."),
+        el("li", {}, "Pick Budget, choose a size, then tap Done."))];
+  },
+
+  ask() {
+    const text = el("textarea", { placeholder: "For example: show how much I can spend per day", ariaLabel: "Your request", "data-focus": "" });
+    const send = el("button", { className: "main", disabled: true, onclick: () => native("ask", { text: text.value.trim() }) }, "Copy and open Claude");
+    text.oninput = () => { send.disabled = !text.value.trim(); };
+    return [...bar("Ask for a change"),
+      el("div", { className: "card" }, text),
+      el("p", { className: "dim small gap" }, "Your request is copied. Paste it into the project chat and send it. When Claude has published the change, it appears here the next time you open the app."),
+      send];
+  },
+};
+
+function amountField(cents) {
+  const input = el("input", { className: "big", inputMode: "decimal", placeholder: "0", ariaLabel: "Amount", value: cents ? plain(cents) : "", "data-focus": "" });
+  const button = el("button", { className: "main", disabled: !cents }, "Save");
+  input.oninput = () => { button.disabled = parseCents(input.value) === null; };
+  return {
+    node: el("label", { className: "field" }, el("span", { className: "big dim" }, "$"), input),
+    save(action) {
+      button.onclick = async () => {
+        button.disabled = true;
+        await action(parseCents(input.value));
+      };
+      return button;
+    },
+  };
+}
+
+function render() {
+  document.getElementById("app").replaceChildren(...screens[view.name]().filter(Boolean));
+}
+
+async function start() {
+  try {
+    info = await native("load");
+    if (info.data) budget = { ...emptyBudget(), ...JSON.parse(info.data) };
+    render();
+  } catch {
+    // Never carry on with an empty budget here: saving it would replace the real one.
+    document.getElementById("app").replaceChildren(
+      el("p", { className: "problem", role: "alert" }, "Your saved budget couldn't be opened. Nothing has been changed."),
+      el("button", { className: "main", onclick: start }, "Try again"));
+  }
+  // Tells the app this version works. Without it, the app goes back to the previous version.
+  await native("ready");
+}
+start();
+</script>
+</body>
+</html>

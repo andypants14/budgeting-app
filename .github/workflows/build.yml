@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    paths-ignore: ["**.md"]
+    paths: ["App/**", "Widget/**", "Shared/**", "UITests/**", "project.yml", "scripts/**", ".github/workflows/build.yml"]
   workflow_dispatch:
 
 permissions:
@@ -12,22 +12,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Runs on Linux first because Mac minutes cost about ten times as much.
-  logic:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v5
-      - run: swift test --package-path BudgetCore
-
   app:
-    needs: logic
     runs-on: macos-26
     timeout-minutes: 30
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: scripts/pack-screens.sh
       - run: brew install --quiet xcodegen && xcodegen generate
       - name: Test on a simulated iPhone
         run: |
@@ -51,5 +45,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "build-${{ github.run_number }}" build/Budget.ipa build/screenshot-*.png \
-            --target "${{ github.sha }}" --title "Budget build ${{ github.run_number }}" \
+            --target "${{ github.sha }}" --latest --title "Budget build ${{ github.run_number }}" \
             --notes "Download Budget.ipa and follow docs/INSTALL.md."

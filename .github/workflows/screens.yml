@@ -1,0 +1,35 @@
+# Tests the app's screens and publishes them to phones that already have the app.
+name: Screens
+on:
+  push:
+    paths: ["screens/**", "scripts/pack-screens.sh", ".github/workflows/screens.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screens-${{ github.ref }}
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Test the screens
+        run: |
+          npm install --no-save --no-package-lock playwright@1.66
+          npx playwright install --with-deps --only-shell chromium
+          node --test screens/tests/*.test.js
+      - run: scripts/pack-screens.sh
+      - name: Publish to the app
+        if: github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view screens >/dev/null 2>&1 || gh release create screens --prerelease \
+            --title "Screen updates" --notes "The app reads this by itself. To install the app, use the latest Budget build."
+          gh release upload screens build/screens.json --clobber

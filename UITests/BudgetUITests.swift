@@ -1,50 +1,93 @@
 import XCTest
 
 final class BudgetUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
     @MainActor
-    func testSetLimitThenSpend() {
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-reset"]
-        app.launch()
-
-        app.buttons["Set limit"].tap()
+    func testBudgetIsSavedOnThePhone() {
+        let app = launch()
+        tap("Set limit", in: app)
         type("2000", in: app)
-        XCTAssertTrue(left("$2,000.00", in: app))
-
-        app.buttons["Add purchase"].tap()
+        XCTAssertTrue(shows("$2,000.00", in: app))
+        tap("Add purchase", in: app)
         type("45.50", in: app)
-        XCTAssertTrue(left("$1,954.50", in: app))
+        XCTAssertTrue(shows("$1,954.50", in: app))
         shoot(app, "1-home")
 
-        app.buttons["Options"].tap()
-        app.buttons["Lock screen widget"].tap()
-        let preview = app.descendants(matching: .any)["widgetPreview"]
-        XCTAssertTrue(preview.waitForExistence(timeout: 10))
-        XCTAssertTrue(preview.label.contains("$1,954.50"), "the shared folder has the wrong amount: \(preview.label)")
-        shoot(app, "2-widget")
-        app.buttons["Done"].tap()
+        tap("Options", in: app)
+        tap("Lock screen widget", in: app)
+        XCTAssertTrue(app.webViews.staticTexts["Pick Budget, choose a size, then tap Done."].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.webViews.staticTexts
+            .containing(NSPredicate(format: "label CONTAINS 'see your budget'")).firstMatch.exists, "the widget's folder is missing")
 
-        // Everything is still there after the app is closed and opened again.
         app.terminate()
         app.launchArguments = []
         app.launch()
-        XCTAssertTrue(left("$1,954.50", in: app))
+        XCTAssertTrue(shows("$1,954.50", in: app))
+
+        tap("Options", in: app)
+        shoot(app, "2-options")
+        tap("Start a new month", in: app)
+        tap("Start new month", in: app)
+        XCTAssertTrue(shows("$2,000.00", in: app))
+    }
+
+    /// A broken update must not lock the user out.
+    @MainActor
+    func testBrokenUpdateFallsBack() {
+        let app = launch(screens: "<html><head></head><body>broken</body></html>")
+        XCTAssertTrue(app.webViews.buttons["Set limit"].waitForExistence(timeout: 40))
+    }
+
+    /// A working update is used, and it can't reach the internet.
+    @MainActor
+    func testUpdateIsShownButKeptOffline() {
+        let app = launch(screens: """
+        <html><head></head><body><p id="p">updated</p><img id="i"><script>
+        const native = (op) => webkit.messageHandlers.budget.postMessage({ op });
+        (async () => {
+          await native("load");
+          let result = "offline";
+          try { await fetch("https://github.com/", { mode: "no-cors" }); result = "online"; } catch {}
+          try { location.href = "https://github.com/"; } catch {}
+          await native("ready");
+          setTimeout(() => { p.textContent = "updated and " + result; }, 3000);
+        })();
+        </script></body></html>
+        """)
+        XCTAssertTrue(app.webViews.staticTexts["updated and offline"].waitForExistence(timeout: 30))
+    }
+
+    @MainActor
+    private func launch(screens: String? = nil) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-reset"]
+        if let screens {
+            app.launchEnvironment["TEST_SCREENS"] = screens.addingPercentEncoding(withAllowedCharacters: .alphanumerics)
+        }
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func tap(_ name: String, in app: XCUIApplication) {
+        let button = app.webViews.buttons[name]
+        XCTAssertTrue(button.waitForExistence(timeout: 20), "no \(name) button")
+        button.tap()
     }
 
     @MainActor
     private func type(_ amount: String, in app: XCUIApplication) {
-        let field = app.textFields["amount"]
+        let field = app.webViews.textFields["Amount"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText(amount)
-        app.buttons["Save"].tap()
+        tap("Save", in: app)
     }
 
     @MainActor
-    private func left(_ amount: String, in app: XCUIApplication) -> Bool {
-        app.staticTexts.matching(NSPredicate(format: "identifier == 'amountLeft' AND label == %@", amount))
-            .firstMatch.waitForExistence(timeout: 15)
+    private func shows(_ amount: String, in app: XCUIApplication) -> Bool {
+        app.webViews.staticTexts[amount].waitForExistence(timeout: 20)
     }
 
     @MainActor

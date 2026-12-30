@@ -6,3 +6,4 @@ xcuserdata/
 *.ipa
 *.p12
 *.mobileprovision
+node_modules/

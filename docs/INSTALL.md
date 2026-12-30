@@ -1,29 +1,30 @@
 # Install Budget from a Windows PC
 
-This is free. It uses [AltStore](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows), which signs the app with your own Apple ID.
+You need the PC once. This is free and uses [SideStore](https://github.com/SideStore/SideStore), which installs the app with your own Apple ID and then runs on the iPhone by itself.
 
-**The catch:** with a free Apple ID, Apple makes the app expire after 7 days. AltStore renews it when your iPhone and PC are on the same Wi-Fi and AltServer is running on the PC. If it does expire, renew it and it opens again. Your budget is kept as long as you don't delete the app.
+**The catch:** with a free Apple ID, Apple makes the app expire after 7 days. SideStore can renew it on the iPhone, without the PC. If it expires, open SideStore and refresh it. Your budget is kept as long as you don't delete the app.
 
-## Set up AltStore (once)
+SideStore and iloader are community projects, not made by Apple or by Claude, and they ask for your Apple ID to sign the app. If you'd rather not use your main Apple ID, make a second free one for this. Never type the password into a chat.
 
-1. On the PC, install iTunes from the Microsoft Store.
-2. Download AltServer for Windows from [altstore.io](https://altstore.io), unzip it and run the setup file.
-3. Search for AltServer in the Start menu and run it as administrator. Allow private network access if Windows asks. It appears as an icon near the clock.
-4. Plug in your iPhone, unlock it and tap **Trust** if asked.
-5. In iTunes, sign in with your Apple ID and turn on Wi-Fi sync for the iPhone.
-6. Click the AltServer icon, choose **Install AltStore**, then your iPhone. Sign in with your Apple ID.
-7. On the iPhone, open **Settings > General > VPN & Device Management**, tap your Apple ID and trust it.
-8. Open **Settings > Privacy & Security > Developer Mode**, turn it on and restart when asked.
+## Set up SideStore (once, with the PC)
 
-Only type your Apple ID password into AltServer or AltStore, never into a chat. AltStore says it goes only to Apple.
+1. On the PC, install iTunes.
+2. Download iloader for Windows from [iloader.app](https://iloader.app) or its [GitHub releases](https://github.com/nab138/iloader/releases). Those are its only official sources.
+3. On the iPhone, install **LocalDevVPN** from the App Store.
+4. Connect the iPhone by cable, unlock it and tap **Trust** if asked.
+5. Open iloader, sign in with the Apple ID and choose to install SideStore.
+6. On the iPhone, open **Settings > General > VPN & Device Management**, tap the Apple ID and trust it.
+7. Open **Settings > Privacy & Security > Developer Mode**, turn it on and restart when asked.
+8. Open LocalDevVPN and connect. Then open SideStore and sign in with the same Apple ID.
 
-## Install the app
+You can put the PC away now.
 
-1. On the iPhone, sign in to GitHub in Safari and open this repository's **Releases** page.
-2. Download **Budget.ipa** from the newest release.
-3. In AltStore, open **My Apps**, tap **+** and pick Budget.ipa from your downloads.
-4. If AltStore asks about app extensions, **keep** them. The lock screen widget is one.
-5. Open Budget and set your monthly limit.
+## Install the app (on the iPhone)
+
+1. In Safari, open the [latest release](https://github.com/andypants14/budgeting-app/releases/latest) and download **Budget.ipa**.
+2. With LocalDevVPN connected, open SideStore, go to **My Apps**, tap **+** and pick Budget.ipa.
+3. If SideStore asks about app extensions, **keep** them. The lock screen widget is one.
+4. Open Budget and set your monthly limit.
 
 ## Add the widget
 
@@ -31,6 +32,10 @@ Only type your Apple ID password into AltServer or AltStore, never into a chat. 
 2. Tap the area below the clock and pick **Budget**.
 3. Choose a size, then tap **Done**.
 
-## Updating
+## Keep it working
 
-Install the newer Budget.ipa the same way, over the old one. Don't delete the app first, because that erases your budget.
+At least once a week, connect LocalDevVPN, open SideStore and refresh your apps. SideStore also tries to do this in the background.
+
+## Change the app
+
+In Budget, open **Options > Ask Claude for a change**. Type what you want, then paste it into the chat that opens. Changes to the screens arrive the next time you open the app. Changes to the app itself, such as a new widget layout, need the newer Budget.ipa installed over the old one, which you can do on the iPhone. Don't delete the app first, because that erases your budget.
