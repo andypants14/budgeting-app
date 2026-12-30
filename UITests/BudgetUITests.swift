@@ -99,7 +99,9 @@ final class BudgetUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "the keyboard didn't open")
         sleep(2)
         field.typeText(amount)
-        XCTAssertEqual(field.value as? String, amount)
+        // The page can report the last key a moment after it is typed.
+        let typed = expectation(for: NSPredicate(format: "value == %@", amount), evaluatedWith: field)
+        wait(for: [typed], timeout: 10)
         if let picture { shoot(app, picture) }
         tap("Save", in: app)
     }
