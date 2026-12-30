@@ -78,8 +78,8 @@ final class BudgetUITests: XCTestCase {
 
     @MainActor
     private func type(_ amount: String, in app: XCUIApplication) {
-        let field = app.webViews.textFields["Amount"]
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        let field = app.webViews.textFields.firstMatch // the amount is always the first field
+        XCTAssertTrue(field.waitForExistence(timeout: 10), app.debugDescription)
         field.tap()
         field.typeText(amount)
         tap("Save", in: app)
