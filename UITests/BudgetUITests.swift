@@ -10,7 +10,7 @@ final class BudgetUITests: XCTestCase {
         type("2000", in: app)
         expect("$2,000.00", in: app)
         tap("Add purchase", in: app)
-        type("45.50", in: app)
+        type("45.50", in: app, picture: "3-add")
         expect("$1,954.50", in: app)
         shoot(app, "1-home")
 
@@ -77,11 +77,15 @@ final class BudgetUITests: XCTestCase {
     }
 
     @MainActor
-    private func type(_ amount: String, in app: XCUIApplication) {
+    private func type(_ amount: String, in app: XCUIApplication, picture: String? = nil) {
         let field = app.webViews.textFields.firstMatch // the amount is always the first field
         XCTAssertTrue(field.waitForExistence(timeout: 10), "no amount field. On screen: \(describe(app))")
-        field.tap()
+        // The screen puts the cursor in the field itself, and scrolls while the keyboard slides in.
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "the keyboard didn't open")
+        sleep(2)
         field.typeText(amount)
+        XCTAssertEqual(field.value as? String, amount)
+        if let picture { shoot(app, picture) }
         tap("Save", in: app)
     }
 
