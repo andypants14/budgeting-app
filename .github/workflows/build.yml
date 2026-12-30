@@ -29,6 +29,14 @@ jobs:
           xcodebuild test -project Budget.xcodeproj -scheme Budget \
             -destination 'platform=iOS Simulator,name=iPhone 17' \
             -derivedDataPath build/sim -resultBundlePath build/tests.xcresult | tail -n 150
+      - name: Show crash reports
+        if: failure()
+        run: |
+          for report in ~/Library/Logs/DiagnosticReports/Budget*.ips; do
+            [ -e "$report" ] || continue
+            tail -n +2 "$report" | jq -r '"\(.exception)", "\(.termination)", "\(.asi)", (.lastExceptionBacktrace // [] | .[:25][].symbol),
+              (.usedImages as $images | .threads[] | select(.triggered) | .frames[:30][] | "\($images[.imageIndex].name) \(.symbol) \(.sourceFile):\(.sourceLine)")'
+          done
       - name: Collect screenshots
         run: |
           xcrun xcresulttool export attachments --path build/tests.xcresult --output-path build/shots
