@@ -78,7 +78,7 @@ final class BudgetUITests: XCTestCase {
 
     @MainActor
     private func type(_ amount: String, in app: XCUIApplication, picture: String? = nil) {
-        let field = app.webViews.textFields.firstMatch // the amount is always the first field
+        let field = app.webViews.textFields["Amount"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "no amount field. On screen: \(describe(app))")
         // The screen puts the cursor in the field itself, and scrolls while the keyboard slides in.
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "the keyboard didn't open")
