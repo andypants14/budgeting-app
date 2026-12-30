@@ -79,10 +79,21 @@ final class BudgetUITests: XCTestCase {
     @MainActor
     private func type(_ amount: String, in app: XCUIApplication) {
         let field = app.webViews.textFields.firstMatch // the amount is always the first field
-        XCTAssertTrue(field.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no amount field. On screen: \(describe(app))")
         field.tap()
         field.typeText(amount)
         tap("Save", in: app)
+    }
+
+    /// What is on screen, for failure messages.
+    @MainActor
+    private func describe(_ app: XCUIApplication) -> String {
+        func walk(_ item: any XCUIElementSnapshot) -> [String] {
+            let own = item.label.isEmpty && item.children.count > 0 ? [] : ["\(item.elementType.rawValue) '\(item.label)' \(item.frame)"]
+            return own + item.children.flatMap(walk)
+        }
+        guard let snapshot = try? app.snapshot() else { return "unknown" }
+        return walk(snapshot).joined(separator: "; ")
     }
 
     @MainActor

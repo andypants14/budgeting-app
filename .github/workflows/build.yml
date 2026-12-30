@@ -28,7 +28,7 @@ jobs:
           set -o pipefail
           xcodebuild test -project Budget.xcodeproj -scheme Budget \
             -destination 'platform=iOS Simulator,name=iPhone 17' \
-            -derivedDataPath build/sim -resultBundlePath build/tests.xcresult | tail -n 60
+            -derivedDataPath build/sim -resultBundlePath build/tests.xcresult | tail -n 150
       - name: Collect screenshots
         run: |
           xcrun xcresulttool export attachments --path build/tests.xcresult --output-path build/shots
